@@ -1,211 +1,100 @@
 # Self-Learning AI Agents with Mem0
 
-Based on Dave Ebbelaar's tutorial:
-[How to Build Self-Learning AI Agents (Python Tutorial)](https://www.youtube.com/watch?v=ynhl8KjjS3Y)
+This project is inspired by Dave Ebbelaar's video tutorial:
+["How to Build Self-Learning AI Agents (Python Tutorial)"](https://www.youtube.com/watch?v=ynhl8KjjS3Y)
 
-## What is this?
+## Quick summary
 
-This project implements **self-learning AI agents** — AI systems that can remember facts,
-preferences, and context across conversations using the [Mem0](https://mem0.ai) memory layer.
+The agents in this project can remember things from conversation to conversation — like a user's favorite color, name, or preferences. Instead of being stateless (forgetting everything each time), they use the Mem0 memory layer to store and retrieve facts over time.
 
-Unlike traditional stateless chatbots, these agents:
+Two ways to run it:
 
-- **Extract** key facts from conversations automatically
-- **Store** them in a vector database (Qdrant or Mem0 Cloud)
-- **Retrieve** relevant memories when answering new queries
-- **Update** or **delete** memories when information changes or contradicts
+| Version | What it uses | Good if |
+|---------|-------------|---------|
+| **Cloud** | Mem0's hosted service | You want to get running instantly without managing servers |
+| **Open-Source** | Local Qdrant vector store | You prefer running everything on your own machine |
 
-## Architecture
+## Why this project exists
 
-```
-User Message
-    │
-    ▼
-┌─────────────────┐
-│  Mem0 add()     │  ← Two-phase pipeline
-│  ┌───────────┐  │
-│  │ Extraction  │  │  LLM extracts facts from conversation
-│  └───────────┘  │
-│  ┌───────────┐  │
-│  │   Update   │  │  Compare with existing memories
-│  └───────────┘  │  → ADD / UPDATE / DELETE / NONE
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Vector Store    │  Qdrant (local) or Mem0 Cloud
-│  (embeddings)    │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Mem0 search()  │  Semantic search for relevant memories
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  LLM (OpenAI)   │  Generate response with memory context
-└─────────────────┘
-```
+I built this after watching Dave's tutorial. The goal was to have an AI agent that actually remembers — not just during one session, but across days, weeks, or even months. Useful for:
 
-## Quick Start
+- A personal assistant that recalls your preferences
+- A coding buddy that remembers your project setup
+- Any app where context matters over time
 
-### Prerequisites
+## Getting started
 
-- Python 3.11+
-- OpenAI API key (get one at https://platform.openai.com/api-keys)
-- (Optional) Mem0 Cloud API key (get one at https://app.mem0.ai/)
-- Docker (for open-source version with Qdrant)
+### 1. Prerequisites
 
-### Installation
+- Python 3.11 or newer
+- An OpenAI API key (sign up at https://platform.openai.com/)
+- (Optional) A Mem0 Cloud API key if you want the hosted version — sign up at https://app.mem0.ai/
+- Docker (only needed for the open-source local version)
+
+### 2. Install
 
 ```bash
-# 1. Create virtual environment
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+# Clone or download this project
+cd ai-agents-mem0
 
-# 2. Install dependencies
+# Create a virtual environment (highly recommended)
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+
+# Install what you need
 pip install -r requirements.txt
 
-# 3. Configure environment
+# Copy the example environment file and fill in your keys
 cp .env.example .env
-# Edit .env and add your API keys
+# Edit .env and add at minimum: OPENAI_API_KEY
+# If using cloud: also add MEM0_API_KEY
 ```
 
-### Cloud Version (Mem0 Cloud)
+### 3. Choose your version
+
+**Cloud version** (quickest):
 
 ```bash
-# Just run it
 python cloud/self_learning_agent_cloud.py
 ```
 
-### Open-Source Version (Local Qdrant)
+**Open-source version** (runs locally):
 
 ```bash
-# 1. Start Qdrant
+# Start Qdrant (the memory database)
 docker compose up -d
 
-# 2. Run the agent
+# Then run the agent
 python oss/self_learning_agent_oss.py
 ```
 
-## Usage
+## How it feels to use it
 
-### Interactive CLI
-
-Both versions provide an interactive CLI:
+Once running, you'll see an interactive prompt. Try these:
 
 ```
-You: Hi, I'm Alex. I love sci-fi movies and Python programming.
-Agent: Hello Alex! I've noted your interests in sci-fi movies and Python programming...
+You: My favorite color is blue.
+Agent: Got it! I'll remember that your favorite color is blue.
 
-You: What do you know about me?
-Agent: Based on our conversations, I know you're Alex and you enjoy sci-fi movies and Python programming.
-
-You: memories
-Stored memories:
-  - User's name is Alex
-  - User loves sci-fi movies
-  - User is interested in Python programming
-
-You: quit
-Goodbye!
+You: What's my favorite color?
+Agent: Your favorite color is blue.
 ```
 
-### Python API
+Or over multiple sessions the agent builds up a small knowledge base about you — what you like, your name, things you've mentioned before.
 
-```python
-from cloud.self_learning_agent_cloud import chat, get_all_memories
+## How it works (the short version)
 
-# Chat with the agent
-reply = chat("My favorite color is blue", user_id="user123")
-print(reply)
+1. You say something → the agent stores key facts
+2. Next time, it searches its memory for relevant facts
+3. It uses those facts to give more personalized answers
 
-# Get all memories
-memories = get_all_memories(user_id="user123")
-print(memories)
-```
+Under the hood it uses a two-phase pipeline:
+- **Extraction**: figures out what's worth remembering
+- **Update**: decides whether to add, keep, or discard each fact
 
-## How It Works
+It only stores the important stuff — not every message you've ever sent.
 
-### 1. Adding Memories (Two-Phase Pipeline)
-
-When you call `memory.add(messages)`:
-
-1. **Extraction Phase**: An LLM extracts key facts from the conversation
-   - Personal preferences, details, plans, activities, etc.
-   - Facts are structured into JSON format
-
-2. **Update Phase**: New facts are compared with existing memories
-   - **ADD**: Create new memory entries
-   - **UPDATE**: Modify existing memories (preserving IDs)
-   - **DELETE**: Remove contradicted memories
-   - **NONE**: No changes if information already present
-
-### 2. Retrieving Memories
-
-Memories can be retrieved three ways:
-
-```python
-# Semantic search
-memory.search(query="What do you know about me?", user_id="user123")
-
-# Get all memories
-memory.get_all(user_id="user123")
-
-# Get by ID
-memory.get(memory_id)
-```
-
-### 3. Memory Management
-
-Mem0 automatically handles:
-- **Deduplication**: Avoids storing duplicate facts
-- **Contradiction resolution**: Updates or deletes when facts change
-- **Semantic search**: Finds relevant memories using embeddings
-
-## Configuration
-
-### Mem0 Cloud
-
-| Variable | Description |
-|----------|-------------|
-| `MEM0_API_KEY` | Mem0 Cloud API key |
-| `OPENAI_API_KEY` | OpenAI API key |
-| `OPENAI_MODEL` | Model to use (default: gpt-4o-mini) |
-
-### Open-Source (Qdrant)
-
-| Variable | Description |
-|----------|-------------|
-| `QDRANT_HOST` | Qdrant host (default: localhost) |
-| `QDRANT_PORT` | Qdrant port (default: 6333) |
-| `OPENAI_API_KEY` | OpenAI API key (for LLM + embeddings) |
-
-## Key Concepts
-
-### Memory vs. Model Training
-
-| Memory | Training |
-|--------|----------|
-| Stores information for retrieval | Changes model weights |
-| Underlying model doesn't change | Model is permanently updated |
-| Fast, reversible, per-user | Slow, expensive, global |
-| Uses vector database | Requires GPU training |
-
-### Two-Phase Memory Pipeline
-
-1. **Extraction**: Captures key facts from conversations
-2. **Update**: Manages the knowledge base intelligently
-
-### Selective Memory Formation
-
-Mem0 stores only critical information, not entire conversation chunks:
-- ✅ "User prefers dark mode"
-- ✅ "User is learning Python"
-- ❌ Raw conversation transcript
-
-## Project Structure
+## Project layout
 
 ```
 ai-agents-mem0/
@@ -214,21 +103,19 @@ ai-agents-mem0/
 ├── .env.example
 ├── docker-compose.yml
 ├── main.py
-├── cloud/
-│   └── self_learning_agent_cloud.py   # Mem0 Cloud version
-├── oss/
-│   └── self_learning_agent_oss.py     # Open-source version
-└── tests/
+├── cloud/           # Mem0 Cloud version
+│   └── self_learning_agent_cloud.py
+├── oss/             # Open-source local version
+│   └── self_learning_agent_oss.py
+└── tests/           # Basic tests
 ```
 
-## Resources
+## Getting help
 
-- [Mem0 Documentation](https://docs.mem0.ai)
-- [Mem0 Research](https://mem0.ai/research)
-- [Dave Ebbelaar's YouTube Channel](https://www.youtube.com/@daveebbelaar)
-- [Original Video](https://www.youtube.com/watch?v=ynhl8KjjS3Y)
-- [Dave's AI Cookbook (GitHub)](https://github.com/daveebbelaar/ai-cookbook/tree/main/knowledge/mem0)
+- Mem0 docs: https://docs.mem0.ai
+- Dave's channel: https://www.youtube.com/@daveebbelaar
+- This project's tests can be run with: `python -m pytest -q`
 
 ## License
 
-MIT
+MIT — free to use and modify.
