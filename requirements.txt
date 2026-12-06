@@ -1,0 +1,16 @@
+# Self-Learning AI Agents with Mem0
+# Based on Dave Ebbelaar's tutorial: https://www.youtube.com/watch?v=ynhl8KjjS3Y
+
+# Core dependencies
+mem0ai>=0.1.0
+openai>=1.0.0
+python-dotenv>=1.0.0
+
+# Open-source (self-hosted) version
+qdrant-client>=1.7.0
+
+# Optional: for graph memory (Neo4j)
+# neo4j>=5.0.0
+
+# Development
+pytest>=8.0.0

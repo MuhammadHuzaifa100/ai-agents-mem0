@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Local configuration and secrets
+.env
+.env.local
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Qdrant vector store (local development)
+.storage/
+.qdrant/
+qdrant/
+
+# Uploaded photographs are runtime state, not source
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Tooling and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
